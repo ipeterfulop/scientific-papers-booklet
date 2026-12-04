@@ -1,0 +1,13 @@
+[project]
+name = "scientific-papers-booklet"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "bs4>=0.0.2",
+    "docx>=0.2.4",
+    "pymysql>=1.1.1",
+    "python-docx>=1.1.2",
+    "sqlalchemy>=2.0.41",
+]
