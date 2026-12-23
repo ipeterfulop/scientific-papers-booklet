@@ -6,6 +6,18 @@ from pathlib import Path
 from docx.shared import Inches, Pt
 from docx.enum.text import WD_BREAK
 from docx.oxml.ns import qn
+from docx.text.paragraph import Paragraph
+from bs4.element import Comment, Tag
+
+# Markup that Word leaves behind when a document with review comments is pasted as HTML.
+WORD_REVIEW_COMMENT_CSS_CLASSES = frozenset({
+    "msocomanchor",
+    "msocomtxt",
+    "msocomoff",
+    "MsoCommentReference",
+    "MsoCommentText",
+})
+WORD_REVIEW_COMMENT_STYLE_MARKER = "mso-element:comment"
 
 class DocumentWriter:
     def __init__(self):
@@ -50,6 +62,12 @@ class DocumentWriter:
                 if bold_override:
                     run.bold = True
                 self.set_arial_font(run)
+            elif element.name in ('sup', 'sub'):
+                self._add_superscript_or_subscript_run(paragraph, element, bold_override)
+            elif element.name is not None and element.find(['sup', 'sub']):
+                # A wrapper such as <span><sup>2</sup></span> has a .string of its own,
+                # so it must be descended into before the plain-text branch below.
+                self._handle_html_formatting(paragraph, element, bold_override=bold_override)
             elif element.string:
                 run = paragraph.add_run(element.string)
                 if bold_override:
@@ -57,6 +75,17 @@ class DocumentWriter:
                 self.set_arial_font(run)
             elif hasattr(element, 'children'):
                 self._handle_html_formatting(paragraph, element, bold_override=bold_override)
+
+    def _add_superscript_or_subscript_run(self, paragraph: Paragraph, element: Tag, bold_override: bool) -> None:
+        """Adds the text of a <sup> or <sub> element as a superscript or subscript run."""
+        run = paragraph.add_run(element.get_text())
+        if element.name == 'sup':
+            run.font.superscript = True
+        else:
+            run.font.subscript = True
+        if bold_override:
+            run.bold = True
+        self.set_arial_font(run)
 
     def add_hanging_indent_html_paragraph(self, code, html_content, indent_in_inches=0.75, bold_override=False):
         """
@@ -128,7 +157,27 @@ class AbstractBookWriter(DocumentWriter):
         if not html_content:
             return
         soup = BeautifulSoup(html_content, 'html.parser')
+        self._remove_html_comments(soup)
+        self._remove_word_review_comments(soup)
         self._handle_html_formatting(paragraph, soup, bold_override=False)
+
+    def _remove_html_comments(self, soup: BeautifulSoup) -> None:
+        """Drops HTML comments, including Word's conditional ones such as [if !supportLists]."""
+        for comment in soup.find_all(string=lambda text: isinstance(text, Comment)):
+            comment.extract()
+
+    def _is_word_review_comment_markup(self, tag: Tag) -> bool:
+        """True for Word review-comment anchors (e.g. [ZR(h1]) and comment text blocks."""
+        css_classes = tag.get("class") or []
+        if WORD_REVIEW_COMMENT_CSS_CLASSES.intersection(css_classes):
+            return True
+        style_without_spaces = (tag.get("style") or "").replace(" ", "")
+        return WORD_REVIEW_COMMENT_STYLE_MARKER in style_without_spaces
+
+    def _remove_word_review_comments(self, soup: BeautifulSoup) -> None:
+        """Drops Word review-comment anchors and the reviewers' comment texts."""
+        for tag in soup.find_all(self._is_word_review_comment_markup):
+            tag.extract()
 
 
 # Example usage:

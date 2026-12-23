@@ -74,6 +74,8 @@ class Affiliation(Base):
     laboratory = Column(String(255))
     place = Column(String(255))
     country_id = Column(Integer, ForeignKey('countries.id'))
+    # Read by AffiliationsProvider as aff.country.name
+    country = relationship("Country")
 
 class Country(Base):
     __tablename__ = 'countries'
@@ -178,7 +180,7 @@ publications_dict = defaultdict(lambda: defaultdict(list))
 paper_map = {}
 
 for row in results:
-    topic_key = f"{row.topic_category}-{str(row.topic_code).zfill(2)}: {row.topic_name}"
+    topic_key = f"{row.topic_code}: {row.topic_name}"
     pub_key = (row.id, topic_key)
     
     # Add to author index

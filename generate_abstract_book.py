@@ -87,6 +87,8 @@ class Affiliation(Base):
     laboratory = Column(String(255))
     place = Column(String(255))
     country_id = Column(Integer, ForeignKey('countries.id'))
+    # Read by AffiliationsProvider as aff.country.name
+    country = relationship("Country")
 
 class Country(Base):
     __tablename__ = 'countries'
