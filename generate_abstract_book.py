@@ -55,6 +55,7 @@ class Publication(Base):
     id = Column(Integer, primary_key=True)
     title = Column(Text)
     content = Column(Text)
+    thank_and_support_text = Column(Text)
     code = Column(String(50))
     primary_topic_id = Column(Integer, ForeignKey('topics.id'))
     secondary_topic_id = Column(Integer, ForeignKey('topics.id'))
@@ -219,6 +220,7 @@ stmt = (
         Publication.id,
         Publication.title,
         Publication.content,
+        Publication.thank_and_support_text,
         Publication.participant_id,
         ParticipantType.id.label('participant_type_id'),
         ParticipantType.code.label('participant_type_code'),
@@ -275,6 +277,7 @@ for row in results:
             'scientificpaper_id': row.id,
             'title': row.title,
             'content': row.content,
+            'thank_and_support_text': row.thank_and_support_text,
             'participant_id': row.participant_id,
             'composed_code': row.composed_code,
             'authors': []
@@ -378,6 +381,8 @@ for participant_type_id, topics in publications_dict.items():
                 content_p.paragraph_format.left_indent = Cm(2)
                 cleaned_content = clean_html_content(pub['content'])
                 writer.add_html_content_to_paragraph(content_p, cleaned_content)
+
+            writer.add_acknowledgements(pub['thank_and_support_text'])
 
             writer.document.add_paragraph()
 

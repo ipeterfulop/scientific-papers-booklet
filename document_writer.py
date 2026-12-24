@@ -2,8 +2,9 @@ from docx import Document
 from bs4 import BeautifulSoup
 from datetime import datetime
 import os
+import re
 from pathlib import Path
-from docx.shared import Inches, Pt
+from docx.shared import Cm, Inches, Pt
 from docx.enum.text import WD_BREAK
 from docx.oxml.ns import qn
 from docx.text.paragraph import Paragraph
@@ -18,6 +19,12 @@ WORD_REVIEW_COMMENT_CSS_CLASSES = frozenset({
     "MsoCommentText",
 })
 WORD_REVIEW_COMMENT_STYLE_MARKER = "mso-element:comment"
+
+ACKNOWLEDGEMENTS_LABEL = "Acknowledgements: "
+# Some authors typed the label into the field themselves.
+TYPED_ACKNOWLEDGEMENTS_LABEL_PATTERN = re.compile(
+    r"^\s*acknowledge?ments?\s*:\s*", re.IGNORECASE
+)
 
 class DocumentWriter:
     def __init__(self):
@@ -178,6 +185,28 @@ class AbstractBookWriter(DocumentWriter):
         """Drops Word review-comment anchors and the reviewers' comment texts."""
         for tag in soup.find_all(self._is_word_review_comment_markup):
             tag.extract()
+
+    def add_acknowledgements(self, acknowledgements_text: str | None) -> None:
+        """Adds the acknowledgements in italics below the abstract, if there are any."""
+        text_without_label = TYPED_ACKNOWLEDGEMENTS_LABEL_PATTERN.sub(
+            "", acknowledgements_text or ""
+        )
+        lines = [line.strip() for line in text_without_label.splitlines() if line.strip()]
+        if not lines:
+            return
+        # Left-aligned, because justifying long grant numbers leaves wide gaps.
+        paragraph = self.document.add_paragraph()
+        paragraph.paragraph_format.left_indent = Cm(2)
+        self._add_acknowledgements_run(paragraph, ACKNOWLEDGEMENTS_LABEL, bold=True)
+        self._add_acknowledgements_run(paragraph, "\n".join(lines), bold=False)
+
+    def _add_acknowledgements_run(self, paragraph: Paragraph, text: str, bold: bool) -> None:
+        """Adds an italic run in the same size as the affiliations."""
+        run = paragraph.add_run(text)
+        run.italic = True
+        run.bold = bold
+        run.font.size = Pt(10)
+        self.set_arial_font(run)
 
 
 # Example usage:
